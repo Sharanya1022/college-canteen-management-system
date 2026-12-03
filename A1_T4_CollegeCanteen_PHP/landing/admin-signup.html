@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant Sign Up - College Canteen</title>
+    <link rel="stylesheet" href="login.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <div class="login-container">
+        <div class="login-box">
+            <div class="logo-section">
+                <h1>🍽️ College Canteen</h1>
+                <p>Join as Restaurant Owner</p>
+            </div>
+
+            <form id="adminSignupForm" class="login-form">
+                <div class="form-group">
+                    <label for="restaurantName">Restaurant Name</label>
+                    <input type="text" id="restaurantName" required placeholder="Your restaurant name">
+                </div>
+
+                <div class="form-group">
+                    <label for="ownerName">Owner Name</label>
+                    <input type="text" id="ownerName" required placeholder="Your full name">
+                </div>
+
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" required placeholder="Business email">
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Phone Number</label>
+                    <input type="tel" id="phone" required placeholder="Contact number">
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Restaurant Description</label>
+                    <textarea id="description" required placeholder="Brief description of your restaurant"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" required placeholder="Minimum 6 characters">
+                </div>
+
+                <div class="form-group">
+                    <label for="confirmPassword">Confirm Password</label>
+                    <input type="password" id="confirmPassword" required placeholder="Re-enter password">
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-full">Sign Up as Restaurant</button>
+
+                <div class="form-footer">
+                    <p>Already have an account? <a href="login.html" class="link">Login here</a></p>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="landing.js"></script>
+    <script>
+        document.getElementById('adminSignupForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const restaurantName = document.getElementById('restaurantName').value;
+            const ownerName = document.getElementById('ownerName').value;
+            const email = document.getElementById('email').value;
+            const phone = document.getElementById('phone').value;
+            const description = document.getElementById('description').value;
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+            
+            if (password.length < 6) {
+                showToast('Password must be at least 6 characters!', 'error');
+                return;
+            }
+            
+            if (password !== confirmPassword) {
+                showToast('Passwords do not match!', 'error');
+                return;
+            }
+            
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            
+            if (users.some(u => u.email === email)) {
+                showToast('Email already registered!', 'error');
+                return;
+            }
+            
+            const newAdmin = {
+                id: 'admin_' + Date.now(),
+                name: ownerName,
+                restaurantName,
+                email,
+                phone,
+                description,
+                password,
+                role: 'admin',
+                createdAt: new Date().toISOString()
+            };
+            
+            users.push(newAdmin);
+            localStorage.setItem('users', JSON.stringify(users));
+            
+            showToast('Restaurant account created! Redirecting to login...', 'success');
+            setTimeout(() => window.location.href = 'login.html', 2000);
+        });
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.className = 'toast', 3000);
+        }
+    </script>
+</body>
+</html>

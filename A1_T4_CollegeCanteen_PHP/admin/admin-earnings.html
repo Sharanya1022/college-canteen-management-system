@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Earnings Report - College Canteen</title>
+    <link rel="stylesheet" href="admin.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🍽️ Admin Panel</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="admin-dashboard.html" class="nav-item">📊 Dashboard</a>
+                <a href="admin-menu.html" class="nav-item">🍴 Menu Management</a>
+                <a href="admin-orders.html" class="nav-item">📦 Orders</a>
+                <a href="admin-history.html" class="nav-item">📜 Order History</a>
+                <a href="admin-earnings.html" class="nav-item active">💰 Earnings</a>
+                <a href="admin-create.html" class="nav-item">➕ Create Admin</a>
+                <a href="#" onclick="logout()" class="nav-item logout">🚪 Logout</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1>Earnings Report</h1>
+                <select id="periodSelector" onchange="loadEarnings()">
+                    <option value="today">Today</option>
+                    <option value="week">This Week</option>
+                    <option value="month">This Month</option>
+                    <option value="all">All Time</option>
+                </select>
+            </header>
+
+            <!-- Summary Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-info">
+                        <h3 id="totalRevenue">₹0</h3>
+                        <p>Total Revenue</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-info">
+                        <h3 id="totalOrdersCount">0</h3>
+                        <p>Total Orders</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-info">
+                        <h3 id="avgOrderValue">₹0</h3>
+                        <p>Average Order Value</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💳</div>
+                    <div class="stat-info">
+                        <h3 id="onlinePayments">₹0</h3>
+                        <p>Online Payments</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Breakdown -->
+            <div class="content-card">
+                <h2>Payment Method Breakdown</h2>
+                <div id="paymentBreakdown" class="breakdown-grid">
+                    <!-- Payment breakdown loaded here -->
+                </div>
+            </div>
+
+            <!-- Category Breakdown -->
+            <div class="content-card">
+                <h2>Revenue by Category</h2>
+                <div id="categoryBreakdown" class="breakdown-list">
+                    <!-- Category breakdown loaded here -->
+                </div>
+            </div>
+
+            <!-- Top Selling Items -->
+            <div class="content-card">
+                <h2>Top Selling Items</h2>
+                <div id="topItems" class="top-items-list">
+                    <!-- Top items loaded here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="admin.js"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', function() {
+            checkAdminAuth();
+            loadEarnings();
+        });
+
+        function loadEarnings() {
+            const period = document.getElementById('periodSelector').value;
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            
+            // Filter orders by period
+            let filteredOrders = orders.filter(order => order.status !== 'Cancelled');
+            
+            const now = new Date();
+            if (period === 'today') {
+                filteredOrders = filteredOrders.filter(order => 
+                    new Date(order.createdAt).toDateString() === now.toDateString()
+                );
+            } else if (period === 'week') {
+                const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                filteredOrders = filteredOrders.filter(order => 
+                    new Date(order.createdAt) >= weekAgo
+                );
+            } else if (period === 'month') {
+                const monthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+                filteredOrders = filteredOrders.filter(order => 
+                    new Date(order.createdAt) >= monthAgo
+                );
+            }
+
+            // Calculate stats
+            const totalRevenue = filteredOrders.reduce((sum, order) => sum + order.total, 0);
+            const totalOrdersCount = filteredOrders.length;
+            const avgOrderValue = totalOrdersCount > 0 ? Math.round(totalRevenue / totalOrdersCount) : 0;
+            
+            const onlinePayments = filteredOrders
+                .filter(order => order.paymentMethod === 'Stripe')
+                .reduce((sum, order) => sum + order.total, 0);
+            
+            const codPayments = filteredOrders
+                .filter(order => order.paymentMethod === 'Cash on Delivery')
+                .reduce((sum, order) => sum + order.total, 0);
+
+            // Update stats
+            document.getElementById('totalRevenue').textContent = `₹${totalRevenue}`;
+            document.getElementById('totalOrdersCount').textContent = totalOrdersCount;
+            document.getElementById('avgOrderValue').textContent = `₹${avgOrderValue}`;
+            document.getElementById('onlinePayments').textContent = `₹${onlinePayments}`;
+
+            // Payment breakdown
+            document.getElementById('paymentBreakdown').innerHTML = `
+                <div class="breakdown-card">
+                    <h3>💳 Stripe</h3>
+                    <p class="breakdown-amount">₹${onlinePayments}</p>
+                    <p class="breakdown-percentage">${totalRevenue > 0 ? Math.round(onlinePayments/totalRevenue*100) : 0}%</p>
+                </div>
+                <div class="breakdown-card">
+                    <h3>💵 Cash on Delivery</h3>
+                    <p class="breakdown-amount">₹${codPayments}</p>
+                    <p class="breakdown-percentage">${totalRevenue > 0 ? Math.round(codPayments/totalRevenue*100) : 0}%</p>
+                </div>
+            `;
+
+            // Category breakdown
+            const categoryRevenue = {};
+            filteredOrders.forEach(order => {
+                order.items.forEach(item => {
+                    const menuItem = menuItems.find(m => m.id === item.itemId);
+                    if (menuItem) {
+                        const category = menuItem.category;
+                        categoryRevenue[category] = (categoryRevenue[category] || 0) + (item.price * item.quantity);
+                    }
+                });
+            });
+
+            const categoryHtml = Object.entries(categoryRevenue)
+                .sort((a, b) => b - a)
+                .map(([category, revenue]) => `
+                    <div class="breakdown-item">
+                        <span class="item-name">${category}</span>
+                        <span class="item-value">₹${revenue}</span>
+                        <div class="progress-bar">
+                            <div class="progress-fill" style="width: ${Math.round(revenue/totalRevenue*100)}%"></div>
+                        </div>
+                    </div>
+                `).join('');
+
+            document.getElementById('categoryBreakdown').innerHTML = categoryHtml || '<p class="no-data">No data available</p>';
+
+            // Top selling items
+            const itemSales = {};
+            filteredOrders.forEach(order => {
+                order.items.forEach(item => {
+                    if (!itemSales[item.itemId]) {
+                        itemSales[item.itemId] = { quantity: 0, revenue: 0 };
+                    }
+                    itemSales[item.itemId].quantity += item.quantity;
+                    itemSales[item.itemId].revenue += item.price * item.quantity;
+                });
+            });
+
+            const topItems = Object.entries(itemSales)
+                .sort((a, b) => b.quantity - a.quantity)
+                .slice(0, 5)
+                .map(([itemId, data]) => {
+                    const menuItem = menuItems.find(m => m.id === parseInt(itemId));
+                    return `
+                        <div class="top-item">
+                            <div class="item-rank">🏆</div>
+                            <div class="item-details">
+                                <h4>${menuItem?.name || 'Unknown'}</h4>
+                                <p>${data.quantity} orders • ₹${data.revenue} revenue</p>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            document.getElementById('topItems').innerHTML = topItems || '<p class="no-data">No data available</p>';
+        }
+
+        function checkAdminAuth() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+            if (!currentUser || currentUser.role !== 'admin') {
+                window.location.href = '../landing/login.html';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = '../landing/index.html';
+        }
+    </script>
+</body>
+</html>

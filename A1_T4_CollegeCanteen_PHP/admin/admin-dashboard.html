@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - College Canteen</title>
+    <link rel="stylesheet" href="admin.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <div class="admin-layout">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🍽️ Admin Panel</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="admin-dashboard.html" class="nav-item active">📊 Dashboard</a>
+                <a href="admin-menu.html" class="nav-item">🍴 Menu Management</a>
+                <a href="admin-orders.html" class="nav-item">📦 Orders</a>
+                <a href="admin-history.html" class="nav-item">📜 Order History</a>
+                <a href="admin-earnings.html" class="nav-item">💰 Earnings</a>
+                <a href="admin-create.html" class="nav-item">➕ Create Admin</a>
+                <a href="#" onclick="logout()" class="nav-item logout">🚪 Logout</a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="content-header">
+                <h1>Dashboard</h1>
+                <div class="user-info">
+                    <span id="adminName"></span>
+                </div>
+            </header>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-info">
+                        <h3 id="totalOrders">0</h3>
+                        <p>Total Orders Today</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-info">
+                        <h3 id="revenueToday">₹0</h3>
+                        <p>Revenue Today</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⏳</div>
+                    <div class="stat-info">
+                        <h3 id="pendingOrders">0</h3>
+                        <p>Pending Orders</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🍽️</div>
+                    <div class="stat-info">
+                        <h3 id="totalMenuItems">0</h3>
+                        <p>Menu Items</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Orders -->
+            <div class="content-card">
+                <h2>Recent Orders</h2>
+                <div id="recentOrdersList" class="orders-table">
+                    <!-- Recent orders loaded here -->
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="quick-actions">
+                <button onclick="window.location.href='admin-menu.html'" class="btn btn-primary">
+                    Add Menu Item
+                </button>
+                <button onclick="window.location.href='admin-orders.html'" class="btn btn-secondary">
+                    View All Orders
+                </button>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="admin.js"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', function() {
+            checkAdminAuth();
+            loadDashboard();
+        });
+
+        function checkAdminAuth() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+            
+            if (!currentUser || currentUser.role !== 'admin') {
+                window.location.href = '../landing/login.html';
+                return;
+            }
+
+            document.getElementById('adminName').textContent = currentUser.name;
+        }
+
+        function loadDashboard() {
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            
+            // Get today's date
+            const today = new Date().toDateString();
+            const todayOrders = orders.filter(order => 
+                new Date(order.createdAt).toDateString() === today
+            );
+
+            // Calculate stats
+            const totalOrders = todayOrders.length;
+            const revenueToday = todayOrders.reduce((sum, order) => sum + order.total, 0);
+            const pendingOrders = orders.filter(order => 
+                order.status === 'Pending' || order.status === 'Confirmed' || order.status === 'Preparing'
+            ).length;
+
+            // Update stats
+            document.getElementById('totalOrders').textContent = totalOrders;
+            document.getElementById('revenueToday').textContent = `₹${revenueToday}`;
+            document.getElementById('pendingOrders').textContent = pendingOrders;
+            document.getElementById('totalMenuItems').textContent = menuItems.length;
+
+            // Load recent orders (last 5)
+            const recentOrders = orders.slice(-5).reverse();
+            const recentOrdersList = document.getElementById('recentOrdersList');
+
+            if (recentOrders.length === 0) {
+                recentOrdersList.innerHTML = '<p class="no-data">No recent orders</p>';
+                return;
+            }
+
+            recentOrdersList.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Time</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${recentOrders.map(order => `
+                            <tr>
+                                <td>${order.id}</td>
+                                <td>${new Date(order.createdAt).toLocaleTimeString()}</td>
+                                <td>${order.items.length} items</td>
+                                <td>₹${order.total}</td>
+                                <td><span class="status-badge status-${order.status.toLowerCase()}">${order.status}</span></td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = '../landing/index.html';
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order Confirmed - College Canteen</title>
+    <link rel="stylesheet" href="cart.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <header class="header">
+        <div class="nav-container">
+            <a href="../menu/menu.html" class="logo">🍽️ College Canteen</a>
+        </div>
+    </header>
+
+    <section class="confirmation-section">
+        <div class="container">
+            <div class="confirmation-card">
+                <div class="success-icon">✓</div>
+                <h1>Order Placed Successfully!</h1>
+                <p class="thank-you-msg">Thank you for your order</p>
+                
+                <div id="orderDetails" class="order-details-box">
+                    <!-- Order details loaded here -->
+                </div>
+
+                <div class="confirmation-actions">
+                    <button onclick="window.location.href='../menu/menu.html'" class="btn btn-primary">
+                        Back to Menu
+                    </button>
+                    <button onclick="window.location.href='../menu/order-history.html'" class="btn btn-outline">
+                        View Order History
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', function() {
+            const orderId = localStorage.getItem('lastOrderId');
+            
+            if (!orderId) {
+                window.location.href = '../menu/menu.html';
+                return;
+            }
+
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            const order = orders.find(o => o.id === orderId);
+
+            if (!order) {
+                window.location.href = '../menu/menu.html';
+                return;
+            }
+
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+
+            const itemsHtml = order.items.map(item => {
+                const menuItem = menuItems.find(m => m.id === item.itemId);
+                return `<li>${menuItem?.name} x ${item.quantity}</li>`;
+            }).join('');
+
+            document.getElementById('orderDetails').innerHTML = `
+                <div class="detail-row">
+                    <strong>Order ID:</strong>
+                    <span>${order.id}</span>
+                </div>
+                <div class="detail-row">
+                    <strong>Order Time:</strong>
+                    <span>${new Date(order.createdAt).toLocaleString()}</span>
+                </div>
+                <div class="detail-row">
+                    <strong>Items Ordered:</strong>
+                </div>
+                <ul class="ordered-items">${itemsHtml}</ul>
+                <div class="detail-row">
+                    <strong>Total Amount:</strong>
+                    <span class="total-amount">₹${order.total}</span>
+                </div>
+                <div class="detail-row">
+                    <strong>Payment Method:</strong>
+                    <span>${order.paymentMethod}</span>
+                </div>
+                <div class="detail-row">
+                    <strong>Delivery Address:</strong>
+                    <span>${order.address}</span>
+                </div>
+                <div class="detail-row">
+                    <strong>Estimated Delivery:</strong>
+                    <span>20-30 minutes</span>
+                </div>
+            `;
+
+            // Clear last order ID
+            localStorage.removeItem('lastOrderId');
+        });
+    </script>
+</body>
+</html>

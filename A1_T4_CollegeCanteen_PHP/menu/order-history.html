@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order History - College Canteen</title>
+    <link rel="stylesheet" href="profile.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <header class="header">
+        <div class="nav-container">
+            <a href="menu.html" class="logo">🍽️ College Canteen</a>
+            <nav class="nav-icons">
+                <a href="../cart/cart.html" class="cart-icon">🛒</a>
+                <a href="profile.html" class="profile-btn">👤</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="order-history-section">
+        <div class="container">
+            <button onclick="window.location.href='menu.html'" class="btn btn-outline">← Back to Menu</button>
+            
+            <h2>My Order History</h2>
+            
+            <div id="ordersList" class="orders-list">
+                <!-- Orders will be loaded here -->
+            </div>
+        </div>
+    </section>
+
+    <script>
+        window.addEventListener('DOMContentLoaded', function() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            
+            if (!currentUser) {
+                window.location.href = '../landing/login.html';
+                return;
+            }
+
+            loadOrders();
+        });
+
+        function loadOrders() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            
+            const userOrders = orders.filter(order => order.userId === currentUser.id)
+                                     .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+            const ordersList = document.getElementById('ordersList');
+
+            if (userOrders.length === 0) {
+                ordersList.innerHTML = `
+                    <div class="empty-state">
+                        <p>No orders yet</p>
+                        <button onclick="window.location.href='menu.html'" class="btn btn-primary">
+                            Browse Menu
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            ordersList.innerHTML = userOrders.map(order => {
+                const orderDate = new Date(order.createdAt).toLocaleString();
+                const itemsHtml = order.items.map(item => {
+                    const menuItem = menuItems.find(m => m.id === item.itemId);
+                    return `<li>${menuItem?.name || 'Unknown'} x ${item.quantity} - ₹${item.price * item.quantity}</li>`;
+                }).join('');
+
+                return `
+                    <div class="order-card">
+                        <div class="order-header">
+                            <div>
+                                <strong>Order ID:</strong> ${order.id}
+                                <br>
+                                <small>${orderDate}</small>
+                            </div>
+                            <div class="status-badge status-${order.status.toLowerCase().replace(/ /g, '-')}">
+                                ${order.status}
+                            </div>
+                        </div>
+                        <div class="order-body">
+                            <strong>Items:</strong>
+                            <ul class="items-list">${itemsHtml}</ul>
+                            <div class="order-details">
+                                <p><strong>Total:</strong> ₹${order.total}</p>
+                                <p><strong>Payment:</strong> ${order.paymentMethod}</p>
+                                <p><strong>Address:</strong> ${order.address}</p>
+                            </div>
+                        </div>
+                        <div class="order-actions">
+                            <button onclick="reorder('${order.id}')" class="btn btn-primary">Reorder</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function reorder(orderId) {
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            const order = orders.find(o => o.id === orderId);
+            
+            if (!order) return;
+
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            let cart = JSON.parse(localStorage.getItem('cart') || '{}');
+            
+            cart[currentUser.id] = order.items.map(item => ({
+                itemId: item.itemId,
+                quantity: item.quantity
+            }));
+
+            localStorage.setItem('cart', JSON.stringify(cart));
+            window.location.href = '../cart/cart.html';
+        }
+    </script>
+</body>
+</html>

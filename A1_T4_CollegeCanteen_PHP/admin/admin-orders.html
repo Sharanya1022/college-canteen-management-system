@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders Management - College Canteen</title>
+    <link rel="stylesheet" href="admin.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🍽️ Admin Panel</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="admin-dashboard.html" class="nav-item">📊 Dashboard</a>
+                <a href="admin-menu.html" class="nav-item">🍴 Menu Management</a>
+                <a href="admin-orders.html" class="nav-item active">📦 Orders</a>
+                <a href="admin-history.html" class="nav-item">📜 Order History</a>
+                <a href="admin-earnings.html" class="nav-item">💰 Earnings</a>
+                <a href="admin-create.html" class="nav-item">➕ Create Admin</a>
+                <a href="#" onclick="logout()" class="nav-item logout">🚪 Logout</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1>Real-Time Orders</h1>
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <span id="connectionStatus" style="color: #10B981; font-size: 14px;">🟢 Live</span>
+                    <span id="lastUpdated" style="color: #9FA4B7; font-size: 14px;">Loading...</span>
+                    <button onclick="manualRefresh()" class="btn btn-secondary">🔄 Refresh Now</button>
+                </div>
+            </header>
+
+            <div class="content-card">
+                <div id="activeOrdersList" class="orders-list">
+                    <p class="no-data">Loading orders...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script>
+        let autoRefreshInterval;
+        let lastOrdersData = '';
+        const orderChannel = new BroadcastChannel('order_updates');
+
+        window.addEventListener('DOMContentLoaded', function() {
+            checkAdminAuth();
+            loadOrders();
+
+            // Auto-refresh every 3 seconds as backup
+            autoRefreshInterval = setInterval(loadOrders, 3000);
+
+            // Listen for real-time order updates via BroadcastChannel
+            orderChannel.onmessage = function(event) {
+                console.log('📡 Received broadcast:', event.data);
+                if (event.data.type === 'NEW_ORDER') {
+                    showToast('🔔 New order received!', 'success');
+                    // Force immediate reload
+                    lastOrdersData = '';
+                    loadOrders();
+                }
+            };
+
+            // Listen for localStorage changes from other tabs (backup method)
+            window.addEventListener('storage', function(e) {
+                if (e.key === 'orders') {
+                    console.log('📦 Orders updated in another tab!');
+                    lastOrdersData = '';
+                    loadOrders();
+                }
+            });
+
+            // Listen for custom events in same tab
+            window.addEventListener('orderPlaced', function(e) {
+                console.log('📦 Order placed in same tab:', e.detail);
+                lastOrdersData = '';
+                loadOrders();
+            });
+        });
+
+        window.addEventListener('beforeunload', function() {
+            clearInterval(autoRefreshInterval);
+            orderChannel.close();
+        });
+
+        function manualRefresh() {
+            lastOrdersData = '';
+            loadOrders();
+            showToast('Orders refreshed!', 'success');
+        }
+
+        function loadOrders() {
+            try {
+                const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+                const users = JSON.parse(localStorage.getItem('users') || '[]');
+                const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+
+                // Check if data changed
+                const currentData = JSON.stringify(orders);
+                if (currentData === lastOrdersData && lastOrdersData !== '') {
+                    // Just update timestamp
+                    document.getElementById('lastUpdated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+                    return;
+                }
+                lastOrdersData = currentData;
+
+                console.log(`📊 Loading orders... Total: ${orders.length}`);
+
+                // Get active orders (not delivered or cancelled)
+                const activeOrders = orders.filter(order => 
+                    order.status !== 'Delivered' && order.status !== 'Cancelled'
+                ).reverse();
+
+                const activeOrdersList = document.getElementById('activeOrdersList');
+                document.getElementById('lastUpdated').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+
+                if (activeOrders.length === 0) {
+                    activeOrdersList.innerHTML = '<p class="no-data">No active orders at the moment</p>';
+                    return;
+                }
+
+                console.log(`✅ Active orders: ${activeOrders.length}`);
+
+                activeOrdersList.innerHTML = activeOrders.map(order => {
+                    const user = users.find(u => u.id === order.userId) || {};
+                    const itemsHtml = order.items.map(item => {
+                        const menuItem = menuItems.find(m => m.id === item.itemId) || {};
+                        return `<li>${menuItem.name || item.itemName || 'Unknown Item'} x ${item.quantity}</li>`;
+                    }).join('');
+
+                    return `
+                        <div class="order-card">
+                            <div class="order-header">
+                                <div>
+                                    <h3>Order #${order.id}</h3>
+                                    <p class="order-time">${new Date(order.createdAt).toLocaleString()}</p>
+                                </div>
+                                <div class="status-badge status-${order.status.toLowerCase().replace(/ /g, '-')}">
+                                    ${order.status}
+                                </div>
+                            </div>
+
+                            <div class="order-body">
+                                <div class="order-info-grid">
+                                    <div class="info-item">
+                                        <strong>Customer:</strong>
+                                        <p>${order.userName || user.name || 'Unknown'}</p>
+                                    </div>
+                                    <div class="info-item">
+                                        <strong>Phone:</strong>
+                                        <p>${order.userPhone || user.phone || 'N/A'}</p>
+                                    </div>
+                                    <div class="info-item">
+                                        <strong>Payment:</strong>
+                                        <p>${order.paymentMethod}</p>
+                                    </div>
+                                    <div class="info-item">
+                                        <strong>Total:</strong>
+                                        <p class="total-price">₹${order.total}</p>
+                                    </div>
+                                </div>
+
+                                <div class="order-items">
+                                    <strong>Items:</strong>
+                                    <ul>${itemsHtml}</ul>
+                                </div>
+
+                                <div class="delivery-address">
+                                    <strong>Delivery Address:</strong>
+                                    <p>${order.address}</p>
+                                </div>
+                            </div>
+
+                            <div class="order-actions">
+                                <select id="status-${order.id}" class="status-select">
+                                    <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                                    <option value="Confirmed" ${order.status === 'Confirmed' ? 'selected' : ''}>Confirmed</option>
+                                    <option value="Preparing" ${order.status === 'Preparing' ? 'selected' : ''}>Preparing</option>
+                                    <option value="Ready for Pickup" ${order.status === 'Ready for Pickup' ? 'selected' : ''}>Ready for Pickup</option>
+                                    <option value="Out for Delivery" ${order.status === 'Out for Delivery' ? 'selected' : ''}>Out for Delivery</option>
+                                    <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+                                    <option value="Cancelled" ${order.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+                                </select>
+                                <button onclick="updateOrderStatus('${order.id}')" class="btn btn-primary">Update Status</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (error) {
+                console.error('❌ Error loading orders:', error);
+                document.getElementById('activeOrdersList').innerHTML = '<p class="no-data">Error loading orders. Please refresh.</p>';
+            }
+        }
+
+        function updateOrderStatus(orderId) {
+            try {
+                const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+                const orderIndex = orders.findIndex(o => o.id === orderId);
+
+                if (orderIndex === -1) {
+                    showToast('Order not found!', 'error');
+                    return;
+                }
+
+                const newStatus = document.getElementById(`status-${orderId}`).value;
+                orders[orderIndex].status = newStatus;
+                orders[orderIndex].updatedAt = new Date().toISOString();
+
+                localStorage.setItem('orders', JSON.stringify(orders));
+
+                // Broadcast status update
+                orderChannel.postMessage({
+                    type: 'ORDER_STATUS_UPDATED',
+                    orderId: orderId,
+                    status: newStatus,
+                    timestamp: Date.now()
+                });
+
+                showToast(`Order ${orderId} updated to ${newStatus}`, 'success');
+
+                // Force immediate reload
+                lastOrdersData = '';
+                setTimeout(loadOrders, 100);
+            } catch (error) {
+                console.error('Error updating order:', error);
+                showToast('Failed to update order!', 'error');
+            }
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.className = 'toast', 3000);
+        }
+
+        function checkAdminAuth() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+            if (!currentUser || currentUser.role !== 'admin') {
+                window.location.href = '../landing/login.html';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = '../landing/index.html';
+        }
+    </script>
+</body>
+</html>

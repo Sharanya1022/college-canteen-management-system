@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu - College Canteen</title>
+    <link rel="stylesheet" href="menu.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="nav-container">
+            <a href="menu.html" class="logo">🍽️ College Canteen</a>
+            <div class="search-bar">
+                <input type="text" id="searchInput" placeholder="Search menu items...">
+                <button onclick="searchMenu()">🔍</button>
+            </div>
+            <nav class="nav-icons">
+                <a href="../cart/cart.html" class="cart-icon">
+                    🛒 <span id="cartCount" class="badge">0</span>
+                </a>
+                <div class="profile-dropdown">
+                    <button class="profile-btn">👤</button>
+                    <div class="dropdown-menu">
+                        <a href="profile.html">My Profile</a>
+                        <a href="order-history.html">Order History</a>
+                        <a href="#" onclick="logout()">Logout</a>
+                    </div>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Category Filter -->
+    <section class="category-section">
+        <div class="container">
+            <div class="category-filter">
+                <button class="category-btn active" onclick="filterCategory('All')">All</button>
+                <button class="category-btn" onclick="filterCategory('Main Course')">Main Course</button>
+                <button class="category-btn" onclick="filterCategory('Snacks')">Snacks</button>
+                <button class="category-btn" onclick="filterCategory('Beverages')">Beverages</button>
+                <button class="category-btn" onclick="filterCategory('Desserts')">Desserts</button>
+                <button class="category-btn" onclick="filterCategory('Combo Meals')">Combo Meals</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Menu Grid -->
+    <section class="menu-section">
+        <div class="container">
+            <h2 id="categoryTitle">All Items</h2>
+            <div id="menuGrid" class="menu-grid">
+                <!-- Menu items will be loaded here by JavaScript -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script src="menu.js"></script>
+    <script>
+        let currentCategory = 'All';
+        let lastMenuData = '';
+
+        // Load menu items on page load
+        window.addEventListener('DOMContentLoaded', function() {
+            // Check authentication
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+            if (!currentUser || currentUser.role !== 'student') {
+                window.location.href = '../landing/login.html';
+                return;
+            }
+
+            loadMenu();
+            updateCartCount();
+            
+            // Refresh menu every 2 seconds to catch admin updates
+            setInterval(function() {
+                loadMenu(currentCategory);
+            }, 2000);
+            
+            // Listen for localStorage changes from other tabs
+            window.addEventListener('storage', function(e) {
+                if (e.key === 'menuItems') {
+                    console.log('Menu updated in admin panel!');
+                    loadMenu(currentCategory);
+                }
+            });
+        });
+
+        function loadMenu(category = 'All') {
+            try {
+                // Always fetch fresh data
+                const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+                
+                // Check if menu data changed
+                const currentData = JSON.stringify(menuItems);
+                if (currentData === lastMenuData && category === currentCategory) {
+                    return; // No changes, skip update
+                }
+                lastMenuData = currentData;
+                currentCategory = category;
+                
+                const menuGrid = document.getElementById('menuGrid');
+                
+                let filteredItems = category === 'All' 
+                    ? menuItems 
+                    : menuItems.filter(item => item.category === category);
+
+                if (filteredItems.length === 0) {
+                    menuGrid.innerHTML = '<p class="no-items">No items found</p>';
+                    return;
+                }
+
+                menuGrid.innerHTML = filteredItems.map(item => `
+                    <div class="menu-card ${!item.available ? 'out-of-stock' : ''}">
+                        <div class="menu-image">🍽️</div>
+                        <div class="menu-info">
+                            <h3>${item.name}</h3>
+                            <p class="description">${item.description}</p>
+                            <p class="price">₹${item.price}</p>
+                            <p class="prep-time">⏱️ ${item.preparationTime}</p>
+                            ${!item.available ? '<p class="stock-status">Out of Stock</p>' : ''}
+                        </div>
+                        <div class="menu-actions">
+                            <button onclick="viewDetails(${item.id})" class="btn btn-outline">View Details</button>
+                            ${item.available ? `<button onclick="addToCart(${item.id})" class="btn btn-primary">Add to Cart</button>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading menu:', error);
+            }
+        }
+
+        function filterCategory(category) {
+            // Update active button
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.classList.add('active');
+
+            // Update title and load items
+            document.getElementById('categoryTitle').textContent = category === 'All' ? 'All Items' : category;
+            currentCategory = category;
+            lastMenuData = ''; // Force reload
+            loadMenu(category);
+        }
+
+        function searchMenu() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            
+            const filteredItems = menuItems.filter(item => 
+                item.name.toLowerCase().includes(searchTerm) || 
+                item.description.toLowerCase().includes(searchTerm)
+            );
+
+            const menuGrid = document.getElementById('menuGrid');
+            
+            if (filteredItems.length === 0) {
+                menuGrid.innerHTML = '<p class="no-items">No items found matching your search</p>';
+                return;
+            }
+
+            menuGrid.innerHTML = filteredItems.map(item => `
+                <div class="menu-card ${!item.available ? 'out-of-stock' : ''}">
+                    <div class="menu-image">🍽️</div>
+                    <div class="menu-info">
+                        <h3>${item.name}</h3>
+                        <p class="description">${item.description}</p>
+                        <p class="price">₹${item.price}</p>
+                        <p class="prep-time">⏱️ ${item.preparationTime}</p>
+                        ${!item.available ? '<p class="stock-status">Out of Stock</p>' : ''}
+                    </div>
+                    <div class="menu-actions">
+                        <button onclick="viewDetails(${item.id})" class="btn btn-outline">View Details</button>
+                        ${item.available ? `<button onclick="addToCart(${item.id})" class="btn btn-primary">Add to Cart</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function viewDetails(itemId) {
+            localStorage.setItem('selectedItem', itemId);
+            window.location.href = 'item-details.html';
+        }
+
+        function addToCart(itemId) {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            const item = menuItems.find(i => i.id === itemId);
+            
+            if (!item) return;
+
+            // Get cart
+            let cart = JSON.parse(localStorage.getItem('cart') || '{}');
+            if (!cart[currentUser.id]) {
+                cart[currentUser.id] = [];
+            }
+
+            // Check if item already in cart
+            const existingItem = cart[currentUser.id].find(i => i.itemId === itemId);
+            
+            if (existingItem) {
+                existingItem.quantity += 1;
+                showToast(`${item.name} quantity updated in cart!`, 'success');
+            } else {
+                cart[currentUser.id].push({ itemId: itemId, quantity: 1 });
+                showToast(`${item.name} added to cart!`, 'success');
+            }
+
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartCount();
+        }
+
+        function updateCartCount() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            const cart = JSON.parse(localStorage.getItem('cart') || '{}');
+            const userCart = cart[currentUser?.id] || [];
+            
+            const totalItems = userCart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cartCount').textContent = totalItems;
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.className = 'toast', 3000);
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = '../landing/index.html';
+        }
+    </script>
+</body>
+</html>

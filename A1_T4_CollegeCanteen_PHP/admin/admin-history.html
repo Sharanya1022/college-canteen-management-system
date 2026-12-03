@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Order History - College Canteen</title>
+    <link rel="stylesheet" href="admin.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🍽️ Admin Panel</h2>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="admin-dashboard.html" class="nav-item">📊 Dashboard</a>
+                <a href="admin-menu.html" class="nav-item">🍴 Menu Management</a>
+                <a href="admin-orders.html" class="nav-item">📦 Orders</a>
+                <a href="admin-history.html" class="nav-item active">📜 Order History</a>
+                <a href="admin-earnings.html" class="nav-item">💰 Earnings</a>
+                <a href="admin-create.html" class="nav-item">➕ Create Admin</a>
+                <a href="#" onclick="logout()" class="nav-item logout">🚪 Logout</a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1>Order History</h1>
+            </header>
+
+            <div class="content-card">
+                <div class="filters">
+                    <input type="text" id="searchInput" placeholder="Search by Order ID or Customer Name..." onkeyup="filterOrders()">
+                    <select id="statusFilter" onchange="filterOrders()">
+                        <option value="">All Status</option>
+                        <option value="Delivered">Delivered</option>
+                        <option value="Cancelled">Cancelled</option>
+                        <option value="Pending">Pending</option>
+                        <option value="Confirmed">Confirmed</option>
+                        <option value="Preparing">Preparing</option>
+                    </select>
+                </div>
+
+                <div id="orderHistoryList" class="history-table">
+                    <!-- Order history loaded here -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="admin.js"></script>
+    <script>
+        let allOrders = [];
+
+        window.addEventListener('DOMContentLoaded', function() {
+            checkAdminAuth();
+            loadOrderHistory();
+        });
+
+        function loadOrderHistory() {
+            const orders = JSON.parse(localStorage.getItem('orders') || '[]');
+            const users = JSON.parse(localStorage.getItem('users') || '[]');
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            
+            allOrders = orders.map(order => {
+                const user = users.find(u => u.id === order.userId);
+                return { ...order, userName: user?.name || 'Unknown' };
+            }).reverse();
+
+            displayOrders(allOrders);
+        }
+
+        function displayOrders(orders) {
+            const orderHistoryList = document.getElementById('orderHistoryList');
+
+            if (orders.length === 0) {
+                orderHistoryList.innerHTML = '<p class="no-data">No orders found</p>';
+                return;
+            }
+
+            orderHistoryList.innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Date & Time</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${orders.map(order => `
+                            <tr>
+                                <td>${order.id}</td>
+                                <td>${order.userName}</td>
+                                <td>${new Date(order.createdAt).toLocaleString()}</td>
+                                <td>${order.items.length} items</td>
+                                <td>₹${order.total}</td>
+                                <td>${order.paymentMethod}</td>
+                                <td><span class="status-badge status-${order.status.toLowerCase().replace(/ /g, '-')}">${order.status}</span></td>
+                                <td>
+                                    <button onclick="viewOrderDetails('${order.id}')" class="btn btn-small btn-secondary">View</button>
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        function filterOrders() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const statusFilter = document.getElementById('statusFilter').value;
+
+            let filteredOrders = allOrders;
+
+            // Filter by search term
+            if (searchTerm) {
+                filteredOrders = filteredOrders.filter(order => 
+                    order.id.toLowerCase().includes(searchTerm) ||
+                    order.userName.toLowerCase().includes(searchTerm)
+                );
+            }
+
+            // Filter by status
+            if (statusFilter) {
+                filteredOrders = filteredOrders.filter(order => order.status === statusFilter);
+            }
+
+            displayOrders(filteredOrders);
+        }
+
+        function viewOrderDetails(orderId) {
+            const order = allOrders.find(o => o.id === orderId);
+            if (!order) return;
+
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            const itemsHtml = order.items.map(item => {
+                const menuItem = menuItems.find(m => m.id === item.itemId);
+                return `<li>${menuItem?.name || 'Unknown'} x ${item.quantity} - ₹${item.price * item.quantity}</li>`;
+            }).join('');
+
+            alert(`Order Details:\n\nOrder ID: ${order.id}\nCustomer: ${order.userName}\nDate: ${new Date(order.createdAt).toLocaleString()}\n\nItems:\n${order.items.map(item => {
+                const menuItem = menuItems.find(m => m.id === item.itemId);
+                return `${menuItem?.name} x ${item.quantity}`;
+            }).join('\n')}\n\nTotal: ₹${order.total}\nPayment: ${order.paymentMethod}\nStatus: ${order.status}\nAddress: ${order.address}`);
+        }
+
+        function checkAdminAuth() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser') || 'null');
+            if (!currentUser || currentUser.role !== 'admin') {
+                window.location.href = '../landing/login.html';
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('currentUser');
+            window.location.href = '../landing/index.html';
+        }
+    </script>
+</body>
+</html>

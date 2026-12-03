@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Item Details - College Canteen</title>
+    <link rel="stylesheet" href="menu.css">
+    <script src="../api/storage.js"></script>
+</head>
+<body>
+    <header class="header">
+        <div class="nav-container">
+            <a href="menu.html" class="logo">🍽️ College Canteen</a>
+            <nav class="nav-icons">
+                <a href="../cart/cart.html" class="cart-icon">
+                    🛒 <span id="cartCount" class="badge">0</span>
+                </a>
+                <a href="profile.html" class="profile-btn">👤</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="item-details-section">
+        <div class="container">
+            <button onclick="history.back()" class="btn btn-outline">← Back to Menu</button>
+            
+            <div id="itemDetails" class="item-details">
+                <!-- Details will be loaded here -->
+            </div>
+        </div>
+    </section>
+
+    <div id="toast" class="toast"></div>
+
+    <script src="menu.js"></script>
+    <script>
+        window.addEventListener('DOMContentLoaded', function() {
+            const itemId = parseInt(localStorage.getItem('selectedItem'));
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            const item = menuItems.find(i => i.id === itemId);
+
+            if (!item) {
+                window.location.href = 'menu.html';
+                return;
+            }
+
+            document.getElementById('itemDetails').innerHTML = `
+                <div class="details-container">
+                    <div class="details-image">
+                        <div class="large-image">🍽️</div>
+                    </div>
+                    <div class="details-info">
+                        <h1>${item.name}</h1>
+                        <p class="category-badge">${item.category}</p>
+                        <p class="price-large">₹${item.price}</p>
+                        <p class="description-full">${item.description}</p>
+                        
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <strong>Preparation Time:</strong>
+                                <p>⏱️ ${item.preparationTime}</p>
+                            </div>
+                            <div class="info-item">
+                                <strong>Availability:</strong>
+                                <p class="${item.available ? 'in-stock' : 'out-stock'}">
+                                    ${item.available ? '✓ Available' : '✗ Out of Stock'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="ingredients-section">
+                            <strong>Ingredients:</strong>
+                            <p>${item.ingredients}</p>
+                        </div>
+
+                        ${item.available ? `
+                        <div class="quantity-selector">
+                            <label>Quantity:</label>
+                            <div class="quantity-controls">
+                                <button onclick="changeQuantity(-1)">-</button>
+                                <input type="number" id="quantity" value="1" min="1" max="10" readonly>
+                                <button onclick="changeQuantity(1)">+</button>
+                            </div>
+                        </div>
+
+                        <button onclick="addToCartWithQuantity(${item.id})" class="btn btn-primary btn-large">
+                            Add to Cart
+                        </button>
+                        ` : '<p class="out-of-stock-msg">This item is currently unavailable</p>'}
+                    </div>
+                </div>
+            `;
+
+            updateCartCount();
+        });
+
+        let quantity = 1;
+
+        function changeQuantity(change) {
+            const input = document.getElementById('quantity');
+            quantity = Math.max(1, Math.min(10, quantity + change));
+            input.value = quantity;
+        }
+
+        function addToCartWithQuantity(itemId) {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            const menuItems = JSON.parse(localStorage.getItem('menuItems') || '[]');
+            const item = menuItems.find(i => i.id === itemId);
+            
+            let cart = JSON.parse(localStorage.getItem('cart') || '{}');
+            if (!cart[currentUser.id]) {
+                cart[currentUser.id] = [];
+            }
+
+            const existingItem = cart[currentUser.id].find(i => i.itemId === itemId);
+            
+            if (existingItem) {
+                existingItem.quantity += quantity;
+            } else {
+                cart[currentUser.id].push({ itemId: itemId, quantity: quantity });
+            }
+
+            localStorage.setItem('cart', JSON.stringify(cart));
+            showToast(`${quantity} x ${item.name} added to cart!`, 'success');
+            updateCartCount();
+            
+            setTimeout(() => window.location.href = 'menu.html', 1500);
+        }
+
+        function updateCartCount() {
+            const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+            const cart = JSON.parse(localStorage.getItem('cart') || '{}');
+            const userCart = cart[currentUser?.id] || [];
+            
+            const totalItems = userCart.reduce((sum, item) => sum + item.quantity, 0);
+            document.getElementById('cartCount').textContent = totalItems;
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = `toast ${type} show`;
+            setTimeout(() => toast.className = 'toast', 3000);
+        }
+    </script>
+</body>
+</html>
